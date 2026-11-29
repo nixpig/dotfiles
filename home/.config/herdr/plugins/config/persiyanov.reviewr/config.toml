@@ -1,0 +1,10 @@
+theme = "catppuccin"
+default_scope = "uncommitted"            # uncommitted | branch | last-turn
+markdown_view = "rendered"          # source | rendered
+diff_view = "split"                 # unified | split
+navigator_position = "left"       # right | bottom | left | top
+toggle_placement = "overlay"        # split | overlay | zoomed | tab
+toggle_direction = "down"           # right | down, for split
+
+[keybindings]
+comment = ["c", "ㅊ"]
