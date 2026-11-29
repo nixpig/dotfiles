@@ -11,11 +11,13 @@ accent = "blue"
 prompt_new_tab_name = false
 sidebar_min_width = 32
 tab_bar_right_separator = " "
+# CPU, memory and battery come from ~/.local/bin/herdr-status (macOS and Linux).
+# Absolute path: the herdr server's PATH may not include ~/.local/bin.
 tab_bar_right = [
   { type = "zoom" },
-  { type = "command", command = "cores=$(sysctl -n hw.ncpu); ps -A -o %cpu | awk -v c=\"$cores\" '{s+=$1} END {printf \" %.1f%%\", s/c}'", interval_seconds = 5, timeout_seconds = 2 },
-  { type = "command", command = "vm_stat | awk '/Pages active/ {active=$3} /Pages wired/ {wired=$3} /Pages speculative/ {spec=$3} END { total=active+wired+spec; printf \" %.1fGB\", (total*4096)/(1024^3) }'", interval_seconds = 5, timeout_seconds = 2 },
-  { type = "command", command = "mem=$(pmset -g batt | grep -Eo \"\\\\d+%\" | cut -d% -f1); echo 󰁽$mem%", interval_seconds = 5, timeout_seconds = 2 },
+  { type = "command", command = "$HOME/.local/bin/herdr-status cpu", interval_seconds = 5, timeout_seconds = 2 },
+  { type = "command", command = "$HOME/.local/bin/herdr-status mem", interval_seconds = 5, timeout_seconds = 2 },
+  { type = "command", command = "$HOME/.local/bin/herdr-status batt", interval_seconds = 5, timeout_seconds = 2 },
   { type = "datetime", format = "│ %Y-%m-%d %T" },
 ]
 agent_panel_sort = "priority"

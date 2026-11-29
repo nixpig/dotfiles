@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Status items for herdr's tab bar (config.toml's tab_bar_right): herdr-status cpu|mem|batt
+# Works on macOS and Linux. Prints nothing when there's nothing to show (no battery).
+
+set -u
+os=$(uname -s)
+
+cpu() {
+  if [ "$os" = Darwin ]; then
+    ps -A -o %cpu | awk -v c="$(sysctl -n hw.ncpu)" '{s+=$1} END {printf " %.1f%%\n", s/c}'
+  else
+    # Busy share of all cores over half a second, from /proc/stat's aggregate cpu line.
+    # (Linux's ps %cpu is each process's lifetime average, not current load.)
+    read -r _ u1 n1 s1 i1 w1 q1 sq1 st1 _ </proc/stat
+    sleep 0.5
+    read -r _ u2 n2 s2 i2 w2 q2 sq2 st2 _ </proc/stat
+    awk -v busy=$(((u2 + n2 + s2 + q2 + sq2 + st2) - (u1 + n1 + s1 + q1 + sq1 + st1))) \
+      -v idle=$(((i2 + w2) - (i1 + w1))) \
+      'BEGIN {t = busy + idle; printf " %.1f%%\n", t ? 100 * busy / t : 0}'
+  fi
+}
+
+mem() {
+  if [ "$os" = Darwin ]; then
+    # Page size from vm_stat's header: 16384 on Apple silicon, 4096 on Intel.
+    vm_stat | awk '
+      NR == 1 {ps = 4096; for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+$/) ps = $i}
+      /Pages active/ {a = $3} /Pages wired/ {w = $3} /Pages speculative/ {s = $3}
+      END {printf " %.1fGB\n", (a + w + s) * ps / 1024^3}'
+  else
+    # In use = total minus what the kernel says is available without swapping.
+    awk '/^MemTotal:/ {t = $2} /^MemAvailable:/ {a = $2}
+      END {printf " %.1fGB\n", (t - a) / 1024^2}' /proc/meminfo
+  fi
+}
+
+batt() {
+  local pct=""
+  if [ "$os" = Darwin ]; then
+    pct=$(pmset -g batt | grep -Eo '[0-9]+%' | head -n1 | tr -d %)
+  else
+    for f in /sys/class/power_supply/BAT*/capacity; do
+      [ -r "$f" ] && pct=$(cat "$f") && break
+    done
+  fi
+  [ -n "$pct" ] && printf '󰁽%s%%\n' "$pct"
+  return 0
+}
+
+case "${1:-}" in
+  cpu | mem | batt) "$1" ;;
+  *) echo "usage: herdr-status cpu|mem|batt" >&2; exit 2 ;;
+esac

@@ -734,6 +734,11 @@ require('lazy').setup({
           },
         },
         server = {
+          -- Inlay hints (inferred types, parameter names, chained-iterator types) on by
+          -- default in Rust, where so much is inferred. <leader>i toggles them.
+          on_attach = function(_, bufnr)
+            vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
+          end,
           -- Format on save is done by conform.nvim (its LSP fallback), not here.
           default_settings = {
             ['rust-analyzer'] = {
@@ -745,6 +750,34 @@ require('lazy').setup({
         },
       }
     end,
+  },
+
+  {
+    -- Cargo.toml: crate name/version/feature completion, outdated and yanked versions
+    -- inline, and code actions to upgrade. Runs as an in-process LSP, so completion
+    -- comes through blink's LSP source, hover through gk and actions through ga.
+    'saecki/crates.nvim',
+    tag = 'stable',
+    event = { 'BufRead Cargo.toml' },
+    opts = {
+      lsp = {
+        enabled = true,
+        actions = true,
+        completion = true,
+        hover = true,
+      },
+    },
+  },
+
+  {
+    -- clangd's extra protocol: :ClangdAST, :ClangdSymbolInfo, :ClangdTypeHierarchy,
+    -- :ClangdMemoryUsage and :ClangdSwitchSourceHeader. Inlay hints are Neovim's own.
+    'p00f/clangd_extensions.nvim',
+    ft = { 'c', 'cpp' },
+    opts = {},
+    keys = {
+      { '<leader>o', '<Cmd>ClangdSwitchSourceHeader<CR>', ft = { 'c', 'cpp' }, desc = 'Switch source/header' },
+    },
   },
 
   {
@@ -1047,7 +1080,12 @@ require('lazy').setup({
 
       -- clangd comes from the system (apt / brew:llvm), not Mason: Mason's clangd
       -- has no Linux arm64 build. So it's kept out of `servers`, which Mason installs.
-      vim.lsp.config('clangd', { capabilities = capabilities })
+      -- --clang-tidy: run clang-tidy as you type, with the checks from the project's
+      -- .clang-tidy, else clangd's own low-noise default set (e.g. bugprone-sizeof-expression).
+      vim.lsp.config('clangd', {
+        cmd = { 'clangd', '--clang-tidy' },
+        capabilities = capabilities,
+      })
       vim.lsp.enable 'clangd'
 
       -- TypeScript 7+ (the native compiler) has no tsserver.js for ts_ls; it has its own
@@ -2227,6 +2265,9 @@ vim.keymap.set('n', 'gI', function()
   require('telescope.builtin').lsp_implementations()
 end, { desc = 'Implementations' })
 vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, { desc = 'Declaration' })
+vim.keymap.set('n', '<leader>i', function()
+  vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled { bufnr = 0 }, { bufnr = 0 })
+end, { desc = 'Toggle inlay hints' })
 
 -- Auto-fill struct.
 vim.keymap.set('n', '<leader>cf', function()
