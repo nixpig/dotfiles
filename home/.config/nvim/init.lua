@@ -1049,8 +1049,11 @@ require('lazy').setup({
           },
           before_init = function(_, config)
             local util = require 'lspconfig.util'
+            -- The project's TypeScript, unless it has no JS API to load: TypeScript 7+ (the
+            -- native compiler) ships no typescript.js or tsserverlibrary.js, and neither does
+            -- a half-installed node_modules. Then Mason's (TypeScript 6) is used instead.
             local tsdk = util.get_typescript_server_path(config.root_dir)
-            if tsdk == '' then
+            if tsdk == '' or not vim.uv.fs_stat(tsdk .. '/typescript.js') then
               tsdk = vim.fn.stdpath 'data' .. '/mason/packages/typescript-language-server/node_modules/typescript/lib'
             end
             config.init_options.typescript.tsdk = tsdk
