@@ -6,13 +6,16 @@
 
 # --- Environment (also wanted by non-interactive shells, e.g. `ssh host cmd`) ---
 
-# Prepend a directory to PATH if it exists and isn't already there.
+# Prepend a directory to PATH, moving it to the front if it's already
+# there (e.g. added earlier by ~/.profile): otherwise an entry already
+# present keeps whatever position it was first added at, regardless of
+# where it's listed below.
 path_prepend() {
     [ -d "$1" ] || return 0
     case ":$PATH:" in
-        *":$1:"*) ;;
-        *) PATH="$1:$PATH" ;;
+        *":$1:"*) PATH=":$PATH:"; PATH="${PATH//:$1:/:}"; PATH="${PATH#:}"; PATH="${PATH%:}" ;;
     esac
+    PATH="$1:$PATH"
 }
 # Listed lowest-priority first; the last one ends up at the front of PATH.
 # Homebrew packages (installed by mise bootstrap, with or without the brew command)
