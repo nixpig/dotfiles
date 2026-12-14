@@ -112,12 +112,13 @@ step_logitune() {
 step_mac_apps() {
   # Listed in bootstrap.toml. The marker holds the list last shown, so adding an
   # app shows the reminder again.
-  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/mac-apps-opened" want apps=()
+  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/mac-apps-opened" want line apps=()
   want=$(list apps_to_open)
   [ -n "$want" ] || skip "no apps to open"
   [ "$(cat "$marker" 2>/dev/null)" = "$want" ] && skip "app permissions noted"
   mkdir -p "$(dirname "$marker")" && printf '%s\n' "$want" >"$marker"
-  mapfile -t apps <<<"$want"
+  # Not mapfile: macOS's /bin/bash is 3.2, which doesn't have it.
+  while IFS= read -r line; do apps+=("$line"); done <<<"$want"
   local names="" i last=$((${#apps[@]} - 1))   # "A, B and C"
   for i in "${!apps[@]}"; do
     if [ "$i" -eq 0 ]; then names=${apps[i]}
