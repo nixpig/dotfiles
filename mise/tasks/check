@@ -7,21 +7,21 @@
 set -u
 fail=0
 
+case "$(uname -s)" in Darwin) OS=macos ;; *) OS=linux ;; esac
+
+# One list from ../bootstrap.toml, one entry per line: its `all` entries, then this OS's.
+LISTS="$(dirname "${BASH_SOURCE[0]}")/../bootstrap.toml"
+list() { yq -p toml -oy ".$1.all[], .$1.$OS[]" "$LISTS"; }
+
 # Everything the config declares: packages, apt sources, repos, dotfiles, tools.
 # The lists themselves are the source of truth, so nothing is repeated here.
 echo "--- mise bootstrap status"
 mise bootstrap status --missing || fail=1
 
-# PATH: one command from each place things are installed, found the way an
-# interactive shell would find it (mise shims, ~/.cargo/bin, /opt/homebrew/bin, apt).
+# PATH: the commands in bootstrap.toml's [path_commands].
 echo "--- commands on PATH"
-cmds=(nvim node go cargo atuin claude herdr hunk gh-dash CompileDaemon bats pkg-config bat rg fd aws tmux eza btop gawk nmap docker az
-  golangci-lint clangd clang-format clang-tidy bear)
-case "$(uname -s)" in
-  Linux)  cmds+=(gcc clang lua5.1 luajit luarocks gdb valgrind) ;;
-  Darwin) cmds+=(luajit luarocks mas) ;;
-esac
-for c in "${cmds[@]}"; do
+cmds=$(list path_commands) || { echo "can't read $LISTS"; exit 1; }
+for c in $cmds; do
   if command -v "$c" >/dev/null 2>&1; then printf 'ok       %s\n' "$c"
   else printf 'MISSING  %s\n' "$c"; fail=1; fi
 done
@@ -44,10 +44,21 @@ for c in cargo rustc; do
   shim="${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims/$c"
   if [ -e "$shim" ]; then printf 'WRONG    %s has a mise shim, which comes before rustup in shells: %s\n' "$c" "$shim"; fail=1; fi
 done
-# rustup's rust-analyzer proxy is always on PATH, so run it: it fails unless the
-# component (step_rustup_components in tasks/bootstrap) is installed.
-if rust-analyzer --version >/dev/null 2>&1; then printf 'ok       rust-analyzer\n'
-else printf 'MISSING  rust-analyzer (rustup component add rust-analyzer)\n'; fail=1; fi
+
+# Installed by tasks/bootstrap from the lists in bootstrap.toml.
+echo "--- rustup components"
+have=$(rustup component list --installed 2>/dev/null)
+for c in $(list rustup_components); do
+  if grep -q "^$c" <<<"$have"; then printf 'ok       %s\n' "$c"
+  else printf 'MISSING  %s (rustup component add %s)\n' "$c" "$c"; fail=1; fi
+done
+
+echo "--- herdr plugins"
+have=$(herdr plugin list 2>/dev/null)
+for p in $(list herdr_plugins); do
+  case "$have" in *"github:$p@"*) printf 'ok       %s\n' "$p" ;;
+  *) printf 'MISSING  %s (mise run bootstrap -- herdr-plugins)\n' "$p"; fail=1 ;; esac
+done
 
 [ "$fail" -eq 0 ] && echo "--- all good" || echo "--- problems found"
 exit "$fail"

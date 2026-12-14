@@ -42,9 +42,8 @@ After running the bootstrap script, sign in to the App Store,
 then run `mise bootstrap` again to install the App Store apps
 (it needs `mas`, which the first run installs).
 Then, open a new terminal, and do anything listed under "To do by hand" at the end.
-
-Finally, open Docker Desktop, InstantSpaceSwitcher, UnnaturalScrollWheels and
-Logi Tune once to grant their permissions.
+That includes opening the apps in `[apps_to_open]` in `mise/bootstrap.toml` once,
+to grant their permissions.
 
 #### Linux
 
@@ -76,6 +75,7 @@ commit and push from `~/.dotfiles` as normal.
 | See what's out of sync | `mise bootstrap status`, or `mise run check` |
 | Upgrade tools pinned to `latest` | `mise upgrade` |
 | Upgrade Rust | `rustup update` |
+| Upgrade herdr plugins | `herdr plugin update` |
 | Upgrade system packages | `mise bootstrap packages upgrade` |
 | Preview a run | `mise bootstrap --dry-run` |
 | Run some parts only | `mise bootstrap --only packages,dotfiles` (parts are listed in `mise bootstrap --help`) |
@@ -97,6 +97,7 @@ Run `mise dot add <file>` to copy the app's version into the repo and link it ag
     ├── config.work.toml      links work/ (work machines)
     ├── miserc.toml           turns on auto_env, so the platform files load
     ├── miserc.local.toml     (untracked) env = ["work"] on work machines
+    ├── bootstrap.toml        lists the tasks read: herdr plugins, rustup components, commands on PATH
     ├── files/                apt signing keys
     └── tasks/
         ├── bootstrap         steps mise can't declare (run last by mise bootstrap)
@@ -111,7 +112,21 @@ Run `mise dot add <file>` to copy the app's version into the repo and link it ag
 | A system package or library | `mise/config.linux.toml` (`"apt:<name>"`) and/or `mise/config.macos.toml` (`"brew:<name>"`). |
 | A macOS app or font | `"brew-cask:<name>"` in `mise/config.macos.toml` (search at [formulae.brew.sh](https://formulae.brew.sh)). |
 | A git checkout | `[bootstrap.repos]` in `mise/config.toml`. |
-| Anything else | A `step_<name>` function in `mise/tasks/bootstrap`, added to `STEPS`. |
+| A herdr plugin or rustup component | `[herdr_plugins]` or `[rustup_components]` in `mise/bootstrap.toml`, then `mise run bootstrap -- herdr-plugins` (or `rustup-components`). |
+| A command `mise run check` should find on PATH | `[path_commands]` in `mise/bootstrap.toml`. |
+| Anything else | A `step_<name>` function in `mise/tasks/bootstrap`, added to `STEPS`. If it installs a list of things, put the list in `mise/bootstrap.toml` and read it with `list <key>`. |
+
+### mise/bootstrap.toml
+
+mise can't declare herdr plugins or rustup components, and its `[vars]` only hold
+strings, so these lists live in their own file. mise doesn't load it:
+`tasks/bootstrap` installs what's listed, and `tasks/check` checks it's there.
+
+Each list has an `all` key, plus optional `linux` and `macos` keys for entries that
+only belong on one OS. Entries are only ever added: deleting one from the list
+doesn't uninstall it, so also run `herdr plugin uninstall <id>` (the id
+`herdr plugin list` shows, which can differ from the repo name) or
+`rustup component remove <component>`.
 
 Use `mise use -g` rather than apt or Homebrew when mise has the tool.
 That way it's one entry for both platforms, and the same version on each.

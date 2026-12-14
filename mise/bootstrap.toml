@@ -1,0 +1,43 @@
+# Lists that tasks/bootstrap installs and tasks/check verifies. mise doesn't load
+# this file (its [vars] only hold strings); the tasks read it with yq.
+#
+# Each list has an `all` key, plus optional `linux` and `macos` keys for
+# entries that only belong on one OS.
+
+# herdr plugins, as `herdr plugin install` takes them: owner/repo[/subdir].
+# herdr has no manifest to install from: ~/.config/herdr/plugins.json is its own
+# record of what's installed, with machine-specific paths.
+[herdr_plugins]
+all = [
+  "aimdevlee/herdr-nvim-nav",
+  "makyinmars/herdr-context.nvim",
+  "jeffarese/herdr-bar",
+  "persiyanov/herdr-reviewr",
+]
+macos = [
+  "assawalhy/herdr-stay-awake",
+]
+
+# rustup components. rust-analyzer: Neovim's Rust LSP (rustaceanvim).
+# rust-src: its std completion.
+[rustup_components]
+all = ["rust-analyzer", "rust-src"]
+
+# Commands tasks/check expects on PATH: one from each place things are installed
+# (mise shims, ~/.cargo/bin, /opt/homebrew/bin, apt), found the way an
+# interactive shell finds them.
+[path_commands]
+all = [
+  "nvim", "node", "go", "cargo", "atuin", "claude", "herdr", "hunk", "gh-dash",
+  "CompileDaemon", "bats", "pkg-config", "bat", "rg", "fd", "aws", "tmux", "eza",
+  "btop", "gawk", "nmap", "docker", "az",
+  "golangci-lint", "clangd", "clang-format", "clang-tidy", "bear",
+]
+linux = ["gcc", "clang", "lua5.1", "luajit", "luarocks", "gdb", "valgrind"]
+macos = ["luajit", "luarocks", "mas"]
+
+# Apps to open once after installing, so they can ask for the permissions they
+# need. tasks/bootstrap lists them under "To do by hand", and again whenever
+# this list changes.
+[apps_to_open]
+macos = ["Docker Desktop", "InstantSpaceSwitcher", "UnnaturalScrollWheels", "Logi Tune"]

@@ -8,11 +8,13 @@
 
 set -uo pipefail
 
-HERDR_PLUGINS="aimdevlee/herdr-nvim-nav makyinmars/herdr-context.nvim jeffarese/herdr-bar persiyanov/herdr-reviewr"
-HERDR_PLUGINS_MACOS="assawalhy/herdr-stay-awake"
 OPERATOR_MONO_REPO="nixpig/operator-mono-powerline-ligatures"
 
 case "$(uname -s)" in Darwin) OS=macos ;; *) OS=linux ;; esac
+
+# One list from ../bootstrap.toml, one entry per line: its `all` entries, then this OS's.
+LISTS="$(dirname "${BASH_SOURCE[0]}")/../bootstrap.toml"
+list() { yq -p toml -oy ".$1.all[], .$1.$OS[]" "$LISTS"; }
 
 skip() { echo "already done: $*"; exit 99; }
 manual() { echo "$*"; exit 98; }
@@ -27,11 +29,12 @@ step_rustup() {
 }
 
 step_rustup_components() {
-  # rust-analyzer: Neovim's Rust LSP (rustaceanvim). rust-src: its std completion.
-  # ~/.cargo/bin/rust-analyzer is always there as a rustup proxy, so check the components.
-  local rustup="$HOME/.cargo/bin/rustup" have missing="" c
+  # Listed in bootstrap.toml. ~/.cargo/bin/rust-analyzer is always there as a
+  # rustup proxy, so check the components.
+  local rustup="$HOME/.cargo/bin/rustup" have want missing="" c
   have=$("$rustup" component list --installed)
-  for c in rust-analyzer rust-src; do
+  want=$(list rustup_components)
+  for c in $want; do
     grep -q "^$c" <<<"$have" || missing="$missing $c"
   done
   [ -n "$missing" ] || skip "rustup components"
@@ -46,10 +49,11 @@ step_blesh() {
 }
 
 step_herdr_plugins() {
-  local list="$HERDR_PLUGINS" installed todo="" p
-  [ "$OS" = macos ] && list="$list $HERDR_PLUGINS_MACOS"
+  # Listed in bootstrap.toml.
+  local want installed todo="" p
+  want=$(list herdr_plugins)
   installed=$(herdr plugin list 2>/dev/null || true)
-  for p in $list; do
+  for p in $want; do
     case "$installed" in *"github:$p@"*) ;; *) todo="$todo $p" ;; esac
   done
   [ -n "$todo" ] || skip "herdr plugins"
@@ -106,10 +110,21 @@ step_logitune() {
 }
 
 step_mac_apps() {
-  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/mac-apps-opened"
-  [ -f "$marker" ] && skip "app permissions noted"
-  mkdir -p "$(dirname "$marker")" && touch "$marker"
-  manual "Open Docker Desktop, InstantSpaceSwitcher, UnnaturalScrollWheels and Logi Tune once and grant any permissions they ask for."
+  # Listed in bootstrap.toml. The marker holds the list last shown, so adding an
+  # app shows the reminder again.
+  local marker="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/mac-apps-opened" want apps=()
+  want=$(list apps_to_open)
+  [ -n "$want" ] || skip "no apps to open"
+  [ "$(cat "$marker" 2>/dev/null)" = "$want" ] && skip "app permissions noted"
+  mkdir -p "$(dirname "$marker")" && printf '%s\n' "$want" >"$marker"
+  mapfile -t apps <<<"$want"
+  local names="" i last=$((${#apps[@]} - 1))   # "A, B and C"
+  for i in "${!apps[@]}"; do
+    if [ "$i" -eq 0 ]; then names=${apps[i]}
+    elif [ "$i" -eq "$last" ]; then names="$names and ${apps[i]}"
+    else names="$names, ${apps[i]}"; fi
+  done
+  manual "Open $names once and grant any permissions they ask for."
 }
 
 STEPS="rustup rustup-components blesh herdr-plugins bat-cache"
